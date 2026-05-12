@@ -8,8 +8,8 @@
     return match ? match[1] : null;
   }
 
-  const bvid = getBvid();
-  if (!bvid) return;
+  let currentBvid = getBvid();
+  if (!currentBvid) return;
 
   // --- Helpers ---
 
@@ -459,7 +459,10 @@
 
   function loadSubtitles() {
     if (loading) return;
+    const bvid = getBvid() || currentBvid;
+    if (!bvid) return;
     loading = true;
+    currentBvid = bvid;
     renderStateLoading('正在获取视频信息…');
 
     chrome.runtime.sendMessage({ type: 'FETCH_VIDEO_INFO', bvid }, (videoInfo) => {
@@ -564,11 +567,12 @@
   });
 
   // Handle Bilibili SPA navigation (URL changes without full page reload)
-  let lastBvid = bvid;
+  let lastBvid = currentBvid;
   const navObserver = new MutationObserver(() => {
-    const currentBvid = getBvid();
-    if (currentBvid && currentBvid !== lastBvid) {
-      lastBvid = currentBvid;
+    const newBvid = getBvid();
+    if (newBvid && newBvid !== lastBvid) {
+      lastBvid = newBvid;
+      currentBvid = newBvid;
       loaded = false;
       loading = false;
       tracks = [];

@@ -52,7 +52,7 @@ async function fetchSubtitles(bvid, cid) {
 
   const subtitleList = playerJson.data.subtitle?.subtitles ?? [];
   if (subtitleList.length === 0) {
-    throw new Error('该视频没有可用字幕');
+    return { tracks: [] };
   }
 
   const tracks = await Promise.all(
