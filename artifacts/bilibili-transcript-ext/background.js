@@ -1,3 +1,6 @@
+// Extension service workers can set Referer and Origin in fetch() because
+// they run in the browser process with declared host_permissions, unlike
+// web pages where these controlled headers are silently blocked by browsers.
 const BILIBILI_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   'Referer': 'https://www.bilibili.com',

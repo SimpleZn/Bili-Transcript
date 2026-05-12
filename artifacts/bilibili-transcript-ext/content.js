@@ -510,14 +510,6 @@
     isOpen = true;
     panel.classList.add('open');
     trigger.dataset.open = 'true';
-
-    const w = panel.offsetWidth || 380;
-    document.body.style.transition = 'margin-right 0.3s cubic-bezier(0.4,0,0.2,1)';
-    document.body.style.marginRight = `${w}px`;
-
-    trigger.style.right = `${w + 16}px`;
-    tooltip.style.right = `${w + 68}px`;
-
     if (!loaded && !loading) loadSubtitles();
   }
 
@@ -525,9 +517,6 @@
     isOpen = false;
     panel.classList.remove('open');
     trigger.dataset.open = 'false';
-    document.body.style.marginRight = '';
-    trigger.style.right = '16px';
-    tooltip.style.right = '68px';
   }
 
   // --- Event listeners ---
