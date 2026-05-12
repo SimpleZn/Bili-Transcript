@@ -20,7 +20,7 @@ const BILIBILI_HEADERS = {
 function parseBvid(input: string): { bvid?: string; aid?: number } | null {
   const trimmed = input.trim();
 
-  // Full URL: https://www.bilibili.com/video/BVxxxxxx or https://b23.tv/...
+  // Full URL: https://www.bilibili.com/video/BVxxxxxx
   const urlBvMatch = trimmed.match(/bilibili\.com\/video\/(BV[a-zA-Z0-9]+)/);
   if (urlBvMatch) return { bvid: urlBvMatch[1] };
 
