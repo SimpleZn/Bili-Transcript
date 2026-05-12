@@ -14,3 +14,54 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Fetch video metadata (title, cover, author, duration) for a given BV/AV ID or URL
+ * @summary Get Bilibili video info
+ */
+export const GetBilibiliVideoInfoQueryParams = zod.object({
+  input: zod.coerce.string().describe("Bilibili video URL, BV ID, or AV ID"),
+});
+
+export const GetBilibiliVideoInfoResponse = zod.object({
+  bvid: zod.string(),
+  aid: zod.number(),
+  title: zod.string(),
+  cover: zod.string(),
+  author: zod.string(),
+  authorMid: zod.number(),
+  duration: zod.number(),
+  description: zod.string(),
+  cid: zod.number(),
+  pubDate: zod.number(),
+  viewCount: zod.number(),
+  likeCount: zod.number(),
+});
+
+/**
+ * Fetch all available subtitle tracks and their content for a given BV ID and CID
+ * @summary Get Bilibili video subtitles
+ */
+export const GetBilibiliSubtitlesQueryParams = zod.object({
+  bvid: zod.coerce.string().describe("Bilibili BV ID (e.g. BV1xx411c7mD)"),
+  cid: zod.coerce.string().describe("Bilibili video page CID"),
+});
+
+export const GetBilibiliSubtitlesResponse = zod.object({
+  bvid: zod.string(),
+  cid: zod.string(),
+  tracks: zod.array(
+    zod.object({
+      id: zod.number(),
+      lan: zod.string(),
+      lanDoc: zod.string(),
+      lines: zod.array(
+        zod.object({
+          from: zod.number(),
+          to: zod.number(),
+          content: zod.string(),
+        }),
+      ),
+    }),
+  ),
+});

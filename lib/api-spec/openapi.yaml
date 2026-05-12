@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: bilibili
+    description: Bilibili transcript operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,79 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bilibili/video-info:
+    get:
+      operationId: getBilibiliVideoInfo
+      tags: [bilibili]
+      summary: Get Bilibili video info
+      description: Fetch video metadata (title, cover, author, duration) for a given BV/AV ID or URL
+      parameters:
+        - name: input
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Bilibili video URL, BV ID, or AV ID
+      responses:
+        "200":
+          description: Video info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BilibiliVideoInfo"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Video not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bilibili/subtitles:
+    get:
+      operationId: getBilibiliSubtitles
+      tags: [bilibili]
+      summary: Get Bilibili video subtitles
+      description: Fetch all available subtitle tracks and their content for a given BV ID and CID
+      parameters:
+        - name: bvid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Bilibili BV ID (e.g. BV1xx411c7mD)
+        - name: cid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Bilibili video page CID
+      responses:
+        "200":
+          description: Subtitle tracks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BilibiliSubtitleResult"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No subtitles found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +109,100 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    BilibiliVideoInfo:
+      type: object
+      properties:
+        bvid:
+          type: string
+        aid:
+          type: integer
+        title:
+          type: string
+        cover:
+          type: string
+        author:
+          type: string
+        authorMid:
+          type: integer
+        duration:
+          type: integer
+        description:
+          type: string
+        cid:
+          type: integer
+        pubDate:
+          type: integer
+        viewCount:
+          type: integer
+        likeCount:
+          type: integer
+      required:
+        - bvid
+        - aid
+        - title
+        - cover
+        - author
+        - authorMid
+        - duration
+        - description
+        - cid
+        - pubDate
+        - viewCount
+        - likeCount
+
+    SubtitleTrack:
+      type: object
+      properties:
+        id:
+          type: integer
+        lan:
+          type: string
+        lanDoc:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubtitleLine"
+      required:
+        - id
+        - lan
+        - lanDoc
+        - lines
+
+    SubtitleLine:
+      type: object
+      properties:
+        from:
+          type: number
+        to:
+          type: number
+        content:
+          type: string
+      required:
+        - from
+        - to
+        - content
+
+    BilibiliSubtitleResult:
+      type: object
+      properties:
+        bvid:
+          type: string
+        cid:
+          type: string
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubtitleTrack"
+      required:
+        - bvid
+        - cid
+        - tracks

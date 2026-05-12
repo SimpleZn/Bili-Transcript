@@ -13,7 +13,14 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  BilibiliSubtitleResult,
+  BilibiliVideoInfo,
+  ErrorResponse,
+  GetBilibiliSubtitlesParams,
+  GetBilibiliVideoInfoParams,
+  HealthStatus,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType } from "../custom-fetch";
@@ -92,6 +99,211 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Fetch video metadata (title, cover, author, duration) for a given BV/AV ID or URL
+ * @summary Get Bilibili video info
+ */
+export const getGetBilibiliVideoInfoUrl = (
+  params: GetBilibiliVideoInfoParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/bilibili/video-info?${stringifiedParams}`
+    : `/api/bilibili/video-info`;
+};
+
+export const getBilibiliVideoInfo = async (
+  params: GetBilibiliVideoInfoParams,
+  options?: RequestInit,
+): Promise<BilibiliVideoInfo> => {
+  return customFetch<BilibiliVideoInfo>(getGetBilibiliVideoInfoUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBilibiliVideoInfoQueryKey = (
+  params?: GetBilibiliVideoInfoParams,
+) => {
+  return [`/api/bilibili/video-info`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetBilibiliVideoInfoQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBilibiliVideoInfo>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetBilibiliVideoInfoParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBilibiliVideoInfo>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBilibiliVideoInfoQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBilibiliVideoInfo>>
+  > = ({ signal }) =>
+    getBilibiliVideoInfo(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBilibiliVideoInfo>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBilibiliVideoInfoQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBilibiliVideoInfo>>
+>;
+export type GetBilibiliVideoInfoQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get Bilibili video info
+ */
+
+export function useGetBilibiliVideoInfo<
+  TData = Awaited<ReturnType<typeof getBilibiliVideoInfo>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetBilibiliVideoInfoParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBilibiliVideoInfo>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBilibiliVideoInfoQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Fetch all available subtitle tracks and their content for a given BV ID and CID
+ * @summary Get Bilibili video subtitles
+ */
+export const getGetBilibiliSubtitlesUrl = (
+  params: GetBilibiliSubtitlesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/bilibili/subtitles?${stringifiedParams}`
+    : `/api/bilibili/subtitles`;
+};
+
+export const getBilibiliSubtitles = async (
+  params: GetBilibiliSubtitlesParams,
+  options?: RequestInit,
+): Promise<BilibiliSubtitleResult> => {
+  return customFetch<BilibiliSubtitleResult>(
+    getGetBilibiliSubtitlesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetBilibiliSubtitlesQueryKey = (
+  params?: GetBilibiliSubtitlesParams,
+) => {
+  return [`/api/bilibili/subtitles`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetBilibiliSubtitlesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBilibiliSubtitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetBilibiliSubtitlesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBilibiliSubtitles>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBilibiliSubtitlesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBilibiliSubtitles>>
+  > = ({ signal }) =>
+    getBilibiliSubtitles(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBilibiliSubtitles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBilibiliSubtitlesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBilibiliSubtitles>>
+>;
+export type GetBilibiliSubtitlesQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get Bilibili video subtitles
+ */
+
+export function useGetBilibiliSubtitles<
+  TData = Awaited<ReturnType<typeof getBilibiliSubtitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetBilibiliSubtitlesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBilibiliSubtitles>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBilibiliSubtitlesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

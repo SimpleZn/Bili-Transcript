@@ -6,4 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./bilibiliSubtitleResult";
+export * from "./bilibiliVideoInfo";
+export * from "./errorResponse";
+export * from "./getBilibiliSubtitlesParams";
+export * from "./getBilibiliVideoInfoParams";
 export * from "./healthStatus";
+export * from "./subtitleLine";
+export * from "./subtitleTrack";

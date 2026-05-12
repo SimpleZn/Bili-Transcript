@@ -8,3 +8,59 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface BilibiliVideoInfo {
+  bvid: string;
+  aid: number;
+  title: string;
+  cover: string;
+  author: string;
+  authorMid: number;
+  duration: number;
+  description: string;
+  cid: number;
+  pubDate: number;
+  viewCount: number;
+  likeCount: number;
+}
+
+export interface SubtitleLine {
+  from: number;
+  to: number;
+  content: string;
+}
+
+export interface SubtitleTrack {
+  id: number;
+  lan: string;
+  lanDoc: string;
+  lines: SubtitleLine[];
+}
+
+export interface BilibiliSubtitleResult {
+  bvid: string;
+  cid: string;
+  tracks: SubtitleTrack[];
+}
+
+export type GetBilibiliVideoInfoParams = {
+  /**
+   * Bilibili video URL, BV ID, or AV ID
+   */
+  input: string;
+};
+
+export type GetBilibiliSubtitlesParams = {
+  /**
+   * Bilibili BV ID (e.g. BV1xx411c7mD)
+   */
+  bvid: string;
+  /**
+   * Bilibili video page CID
+   */
+  cid: string;
+};
