@@ -124,12 +124,19 @@ router.get("/bilibili/subtitles", async (req, res): Promise<void> => {
     return;
   }
 
-  const { bvid, cid } = parsed.data;
+  const { bvid, cid, sessdata } = parsed.data;
 
   try {
+    // Build headers — include SESSDATA cookie when provided so Bilibili returns
+    // AI-generated subtitles (which require authentication).
+    const headers: Record<string, string> = { ...BILIBILI_HEADERS };
+    if (sessdata) {
+      headers["Cookie"] = `SESSDATA=${encodeURIComponent(sessdata)}`;
+    }
+
     // Step 1: Get player info which contains subtitle list
     const playerUrl = `https://api.bilibili.com/x/player/v2?bvid=${bvid}&cid=${cid}`;
-    const playerResp = await fetch(playerUrl, { headers: BILIBILI_HEADERS });
+    const playerResp = await fetch(playerUrl, { headers });
     const playerJson = (await playerResp.json()) as {
       code: number;
       message: string;
@@ -166,7 +173,7 @@ router.get("/bilibili/subtitles", async (req, res): Promise<void> => {
             ? `https:${sub.subtitle_url}`
             : sub.subtitle_url;
 
-          const subResp = await fetch(subtitleUrl, { headers: BILIBILI_HEADERS });
+          const subResp = await fetch(subtitleUrl, { headers });
           const subJson = (await subResp.json()) as {
             body: Array<{ from: number; to: number; content: string }>;
           };

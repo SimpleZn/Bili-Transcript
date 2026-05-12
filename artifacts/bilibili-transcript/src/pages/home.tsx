@@ -1,16 +1,18 @@
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, Copy, Download, FileText, PlayCircle, Loader2, AlertCircle, Eye, Clock } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { Search, Copy, Download, FileText, PlayCircle, Loader2, AlertCircle, Eye, Clock, Settings, KeyRound, ExternalLink, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useGetBilibiliVideoInfo, getGetBilibiliVideoInfoQueryKey, useGetBilibiliSubtitles, getGetBilibiliSubtitlesQueryKey } from "@workspace/api-client-react";
 import { formatDuration, formatViews, generateSrt, generateTxt } from "@/lib/format";
 
-/** Safely extract the backend-provided error message from an ApiError response. */
+const SESSDATA_KEY = "bilibili_sessdata";
+
 function getApiErrorMessage(error: unknown): string | undefined {
   if (
     error !== null &&
@@ -32,6 +34,31 @@ export default function Home() {
   const [submittedInput, setSubmittedInput] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState<string>("");
 
+  // SESSDATA settings
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sessdataDraft, setSessdataDraft] = useState("");
+  const [sessdata, setSessdata] = useState<string>(() => {
+    try { return localStorage.getItem(SESSDATA_KEY) ?? ""; } catch { return ""; }
+  });
+
+  const handleOpenSettings = () => {
+    setSessdataDraft(sessdata);
+    setSettingsOpen(true);
+  };
+
+  const handleSaveSettings = () => {
+    const trimmed = sessdataDraft.trim();
+    setSessdata(trimmed);
+    try { localStorage.setItem(SESSDATA_KEY, trimmed); } catch { /* ignore */ }
+    setSettingsOpen(false);
+    toast({ title: trimmed ? "已保存 SESSDATA" : "已清除 SESSDATA", description: trimmed ? "后续字幕请求将携带您的登录凭证" : "将以匿名方式请求字幕" });
+    // Trigger a re-fetch if we already have a video loaded
+    if (submittedInput && bvid && cid) {
+      setSubmittedInput("");
+      setTimeout(() => setSubmittedInput(submittedInput), 50);
+    }
+  };
+
   const handleSearch = () => {
     if (!inputValue.trim()) return;
     setSubmittedInput(inputValue.trim());
@@ -39,9 +66,7 @@ export default function Home() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      handleSearch();
-    }
+    if (e.key === "Enter") handleSearch();
   };
 
   const { 
@@ -51,17 +76,17 @@ export default function Home() {
     isError: isVideoError
   } = useGetBilibiliVideoInfo(
     { input: submittedInput },
-    { 
-      query: { 
-        enabled: !!submittedInput, 
-        queryKey: getGetBilibiliVideoInfoQueryKey({ input: submittedInput }),
-        retry: false
-      } 
-    }
+    { query: { enabled: !!submittedInput, queryKey: getGetBilibiliVideoInfoQueryKey({ input: submittedInput }), retry: false } }
   );
 
   const bvid = videoInfo?.bvid;
   const cid = videoInfo?.cid?.toString();
+
+  const subtitleParams = useMemo(() => ({
+    bvid: bvid ?? "",
+    cid: cid ?? "",
+    ...(sessdata ? { sessdata } : {}),
+  }), [bvid, cid, sessdata]);
 
   const {
     data: subtitlesResult,
@@ -69,11 +94,11 @@ export default function Home() {
     error: subtitlesError,
     isError: isSubtitlesError
   } = useGetBilibiliSubtitles(
-    { bvid: bvid ?? "", cid: cid ?? "" },
+    subtitleParams,
     {
       query: {
         enabled: !!(bvid && cid),
-        queryKey: getGetBilibiliSubtitlesQueryKey({ bvid: bvid ?? "", cid: cid ?? "" }),
+        queryKey: getGetBilibiliSubtitlesQueryKey(subtitleParams),
         retry: false
       }
     }
@@ -93,54 +118,51 @@ export default function Home() {
 
   const handleCopyText = () => {
     if (!activeTrack) return;
-    const txt = generateTxt(activeTrack.lines);
-    navigator.clipboard.writeText(txt).then(() => {
-      toast({
-        title: "已复制",
-        description: "全文已复制到剪贴板",
-      });
+    navigator.clipboard.writeText(generateTxt(activeTrack.lines)).then(() => {
+      toast({ title: "已复制", description: "全文已复制到剪贴板" });
     });
   };
 
   const handleDownloadTxt = () => {
     if (!activeTrack) return;
-    const txt = generateTxt(activeTrack.lines);
-    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${videoInfo?.title || 'transcript'}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const blob = new Blob([generateTxt(activeTrack.lines)], { type: "text/plain;charset=utf-8" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${videoInfo?.title || "transcript"}.txt` });
+    a.click(); URL.revokeObjectURL(a.href);
   };
 
   const handleDownloadSrt = () => {
     if (!activeTrack) return;
-    const srt = generateSrt(activeTrack.lines);
-    const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${videoInfo?.title || 'transcript'}.srt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const blob = new Blob([generateSrt(activeTrack.lines)], { type: "text/plain;charset=utf-8" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${videoInfo?.title || "transcript"}.srt` });
+    a.click(); URL.revokeObjectURL(a.href);
   };
 
   const openVideoAtTime = (time: number) => {
     if (!bvid) return;
-    window.open(`https://www.bilibili.com/video/${bvid}?t=${Math.floor(time)}`, '_blank');
+    window.open(`https://www.bilibili.com/video/${bvid}?t=${Math.floor(time)}`, "_blank");
   };
 
   const hasSearchStarted = !!submittedInput;
   const showVideoInfo = !!videoInfo;
   const hasSubtitles = tracks.length > 0;
+  const subtitlesFailed = isSubtitlesError || (showVideoInfo && !isLoadingSubtitles && !hasSubtitles);
 
   return (
     <div className="min-h-[100dvh] w-full bg-background text-foreground selection:bg-primary/20 selection:text-primary">
       <main className="max-w-4xl mx-auto px-4 py-12 md:py-20 flex flex-col gap-8">
-        
+
         {/* Header */}
-        <div className="flex flex-col items-center text-center space-y-4">
+        <div className="flex flex-col items-center text-center space-y-4 relative">
+          <button
+            onClick={handleOpenSettings}
+            title="设置 Bilibili 登录凭证"
+            className="absolute right-0 top-0 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          >
+            {sessdata
+              ? <CheckCircle2 className="w-5 h-5 text-green-500" />
+              : <Settings className="w-5 h-5" />
+            }
+          </button>
           <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-2xl mb-2 text-primary">
             <PlayCircle className="w-10 h-10" />
           </div>
@@ -155,7 +177,7 @@ export default function Home() {
         {/* Search Bar */}
         <div className="flex flex-col sm:flex-row gap-3 w-full max-w-2xl mx-auto">
           <div className="relative flex-1">
-            <Input 
+            <Input
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -164,7 +186,7 @@ export default function Home() {
               data-testid="input-url"
             />
             {inputValue && (
-              <button 
+              <button
                 onClick={() => setInputValue("")}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
               >
@@ -172,7 +194,7 @@ export default function Home() {
               </button>
             )}
           </div>
-          <Button 
+          <Button
             onClick={handleSearch}
             disabled={!inputValue.trim() || isLoadingVideo}
             className="h-14 px-8 rounded-xl text-lg font-medium shadow-sm hover-elevate-2 transition-transform"
@@ -203,10 +225,25 @@ export default function Home() {
           </Alert>
         )}
 
+        {/* No-subtitles hint: show login prompt when not authenticated */}
+        {subtitlesFailed && !sessdata && showVideoInfo && (
+          <Alert className="max-w-2xl mx-auto w-full border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
+            <KeyRound className="h-4 w-4 text-amber-600" />
+            <AlertTitle className="text-amber-800 dark:text-amber-200">需要 Bilibili 登录凭证</AlertTitle>
+            <AlertDescription className="text-amber-700 dark:text-amber-300">
+              大多数视频的 AI 字幕需要登录才能读取。请
+              <button onClick={handleOpenSettings} className="underline font-medium mx-1 hover:no-underline">
+                配置 SESSDATA
+              </button>
+              后重新提取。
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Content Area */}
         {hasSearchStarted && !isVideoError && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-            
+
             {/* Left Sidebar: Video Info */}
             <div className="lg:col-span-4 flex flex-col gap-6">
               {isLoadingVideo ? (
@@ -224,8 +261,8 @@ export default function Home() {
               ) : videoInfo ? (
                 <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden bg-card hover:shadow-md transition-shadow">
                   <div className="relative aspect-video w-full bg-muted overflow-hidden group">
-                    <img 
-                      src={videoInfo.cover.replace('http:', 'https:')} 
+                    <img
+                      src={videoInfo.cover.replace("http:", "https:")}
                       alt={videoInfo.title}
                       crossOrigin="anonymous"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -277,33 +314,15 @@ export default function Home() {
                   )}
 
                   <div className="flex flex-col gap-2">
-                    <Button 
-                      variant="default" 
-                      onClick={handleCopyText}
-                      className="w-full h-11 rounded-xl font-medium justify-start px-4"
-                      data-testid="button-copy"
-                    >
-                      <Copy className="w-4 h-4 mr-3 opacity-70" />
-                      复制全文
+                    <Button variant="default" onClick={handleCopyText} className="w-full h-11 rounded-xl font-medium justify-start px-4" data-testid="button-copy">
+                      <Copy className="w-4 h-4 mr-3 opacity-70" /> 复制全文
                     </Button>
                     <div className="grid grid-cols-2 gap-2">
-                      <Button 
-                        variant="secondary" 
-                        onClick={handleDownloadTxt}
-                        className="w-full h-11 rounded-xl font-medium"
-                        data-testid="button-dl-txt"
-                      >
-                        <FileText className="w-4 h-4 mr-2 opacity-70" />
-                        下载 TXT
+                      <Button variant="secondary" onClick={handleDownloadTxt} className="w-full h-11 rounded-xl font-medium" data-testid="button-dl-txt">
+                        <FileText className="w-4 h-4 mr-2 opacity-70" /> 下载 TXT
                       </Button>
-                      <Button 
-                        variant="secondary" 
-                        onClick={handleDownloadSrt}
-                        className="w-full h-11 rounded-xl font-medium"
-                        data-testid="button-dl-srt"
-                      >
-                        <Download className="w-4 h-4 mr-2 opacity-70" />
-                        下载 SRT
+                      <Button variant="secondary" onClick={handleDownloadSrt} className="w-full h-11 rounded-xl font-medium" data-testid="button-dl-srt">
+                        <Download className="w-4 h-4 mr-2 opacity-70" /> 下载 SRT
                       </Button>
                     </div>
                   </div>
@@ -326,7 +345,16 @@ export default function Home() {
               ) : showVideoInfo && !hasSubtitles && !isSubtitlesError ? (
                 <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-border bg-muted/30">
                   <FileText className="w-12 h-12 text-muted-foreground/50 mb-4" />
-                  <p className="text-muted-foreground">该视频没有可用的字幕</p>
+                  <p className="text-muted-foreground font-medium mb-1">该视频没有可用的字幕</p>
+                  {!sessdata && (
+                    <p className="text-sm text-muted-foreground/70">
+                      配置{" "}
+                      <button onClick={handleOpenSettings} className="underline hover:no-underline text-primary">
+                        SESSDATA
+                      </button>
+                      {" "}后可读取 AI 字幕
+                    </p>
+                  )}
                 </div>
               ) : activeTrack ? (
                 <div className="flex-1 bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden flex flex-col h-[600px] lg:h-auto lg:min-h-[600px]">
@@ -338,8 +366,8 @@ export default function Home() {
                   <div className="flex-1 overflow-y-auto p-4 scroll-smooth">
                     <div className="space-y-1">
                       {activeTrack.lines.map((line, i) => (
-                        <div 
-                          key={i} 
+                        <div
+                          key={i}
                           className="flex gap-4 p-2 rounded-lg hover:bg-muted/50 transition-colors group cursor-pointer"
                           onClick={() => openVideoAtTime(line.from)}
                           title="点击跳转到该时间"
@@ -357,10 +385,67 @@ export default function Home() {
                 </div>
               ) : null}
             </div>
-            
+
           </div>
         )}
       </main>
+
+      {/* Settings Dialog */}
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-primary" />
+              配置 Bilibili 登录凭证
+            </DialogTitle>
+            <DialogDescription className="text-left space-y-2 pt-1">
+              <span className="block">
+                大多数视频的 AI 字幕需要您的 Bilibili 账号。填入 <code className="bg-muted px-1 rounded text-xs font-mono">SESSDATA</code> 后即可读取。
+              </span>
+              <span className="block text-xs">
+                获取方式：登录 bilibili.com → F12 开发者工具 → Application → Cookies → 找到 <code className="bg-muted px-1 rounded font-mono">SESSDATA</code> 复制其 Value。
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">SESSDATA</label>
+              <Input
+                value={sessdataDraft}
+                onChange={(e) => setSessdataDraft(e.target.value)}
+                placeholder="粘贴 SESSDATA 值..."
+                className="font-mono text-sm"
+                type="password"
+              />
+            </div>
+
+            <a
+              href="https://www.bilibili.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+            >
+              <ExternalLink className="w-3 h-3" />
+              前往 Bilibili 登录
+            </a>
+          </div>
+
+          <DialogFooter className="flex gap-2 sm:gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => { setSessdataDraft(""); }}
+              className="text-muted-foreground"
+              disabled={!sessdataDraft}
+            >
+              清除
+            </Button>
+            <Button onClick={handleSaveSettings} className="flex-1">
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

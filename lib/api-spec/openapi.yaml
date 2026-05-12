@@ -79,6 +79,12 @@ paths:
           schema:
             type: string
           description: Bilibili video page CID
+        - name: sessdata
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional Bilibili SESSDATA cookie value for accessing AI-generated subtitles
       responses:
         "200":
           description: Subtitle tracks

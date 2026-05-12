@@ -1,11 +1,42 @@
 // Extension service workers can set Referer and Origin in fetch() because
 // they run in the browser process with declared host_permissions, unlike
 // web pages where these controlled headers are silently blocked by browsers.
-const BILIBILI_HEADERS = {
+const BILIBILI_BASE_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   'Referer': 'https://www.bilibili.com',
   'Origin': 'https://www.bilibili.com',
 };
+
+/**
+ * Reads the user's Bilibili session cookies (SESSDATA, buvid3) using the
+ * chrome.cookies API and returns them as a Cookie header string.
+ * The user must be logged into Bilibili for SESSDATA to be present.
+ */
+async function getBilibiliCookieHeader() {
+  const cookieNames = ['SESSDATA', 'buvid3', 'bili_jct'];
+  const parts = [];
+  for (const name of cookieNames) {
+    try {
+      const cookie = await chrome.cookies.get({ url: 'https://www.bilibili.com', name });
+      if (cookie && cookie.value) {
+        parts.push(`${name}=${cookie.value}`);
+      }
+    } catch {
+      // Cookie may not exist — continue
+    }
+  }
+  return parts.join('; ');
+}
+
+/** Build headers for a Bilibili API request, automatically including session cookies. */
+async function buildHeaders() {
+  const headers = { ...BILIBILI_BASE_HEADERS };
+  const cookieHeader = await getBilibiliCookieHeader();
+  if (cookieHeader) {
+    headers['Cookie'] = cookieHeader;
+  }
+  return headers;
+}
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'FETCH_VIDEO_INFO') {
@@ -25,7 +56,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 async function fetchVideoInfo(bvid) {
   const url = `https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`;
-  const resp = await fetch(url, { headers: BILIBILI_HEADERS });
+  const headers = await buildHeaders();
+  const resp = await fetch(url, { headers });
   const json = await resp.json();
 
   if (json.code !== 0 || !json.data) {
@@ -45,8 +77,10 @@ async function fetchVideoInfo(bvid) {
 }
 
 async function fetchSubtitles(bvid, cid) {
+  const headers = await buildHeaders();
+
   const playerUrl = `https://api.bilibili.com/x/player/v2?bvid=${encodeURIComponent(bvid)}&cid=${encodeURIComponent(cid)}`;
-  const playerResp = await fetch(playerUrl, { headers: BILIBILI_HEADERS });
+  const playerResp = await fetch(playerUrl, { headers });
   const playerJson = await playerResp.json();
 
   if (playerJson.code !== 0 || !playerJson.data) {
@@ -64,7 +98,7 @@ async function fetchSubtitles(bvid, cid) {
         const subtitleUrl = sub.subtitle_url.startsWith('//')
           ? `https:${sub.subtitle_url}`
           : sub.subtitle_url;
-        const subResp = await fetch(subtitleUrl, { headers: BILIBILI_HEADERS });
+        const subResp = await fetch(subtitleUrl, { headers });
         const subJson = await subResp.json();
         return {
           id: sub.id,

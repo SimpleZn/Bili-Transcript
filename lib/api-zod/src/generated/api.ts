@@ -45,6 +45,7 @@ export const GetBilibiliVideoInfoResponse = zod.object({
 export const GetBilibiliSubtitlesQueryParams = zod.object({
   bvid: zod.coerce.string().describe("Bilibili BV ID (e.g. BV1xx411c7mD)"),
   cid: zod.coerce.string().describe("Bilibili video page CID"),
+  sessdata: zod.coerce.string().optional().describe("Optional Bilibili SESSDATA cookie value for accessing AI-generated subtitles"),
 });
 
 export const GetBilibiliSubtitlesResponse = zod.object({

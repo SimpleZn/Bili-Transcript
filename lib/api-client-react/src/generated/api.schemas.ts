@@ -63,4 +63,8 @@ export type GetBilibiliSubtitlesParams = {
    * Bilibili video page CID
    */
   cid: string;
+  /**
+   * Optional Bilibili SESSDATA cookie value for accessing AI-generated subtitles
+   */
+  sessdata?: string;
 };
