@@ -1,4 +1,4 @@
-import { SubtitleLine } from "@workspace/api-client-react/src/generated/api.schemas";
+import { SubtitleLine } from "@workspace/api-client-react";
 
 export function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);

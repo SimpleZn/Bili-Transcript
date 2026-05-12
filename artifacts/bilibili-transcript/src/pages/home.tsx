@@ -10,6 +10,22 @@ import { useToast } from "@/hooks/use-toast";
 import { useGetBilibiliVideoInfo, getGetBilibiliVideoInfoQueryKey, useGetBilibiliSubtitles, getGetBilibiliSubtitlesQueryKey } from "@workspace/api-client-react";
 import { formatDuration, formatViews, generateSrt, generateTxt } from "@/lib/format";
 
+/** Safely extract the backend-provided error message from an ApiError response. */
+function getApiErrorMessage(error: unknown): string | undefined {
+  if (
+    error !== null &&
+    typeof error === "object" &&
+    "data" in error &&
+    error.data !== null &&
+    typeof error.data === "object" &&
+    "error" in error.data &&
+    typeof (error.data as Record<string, unknown>).error === "string"
+  ) {
+    return (error.data as Record<string, unknown>).error as string;
+  }
+  return undefined;
+}
+
 export default function Home() {
   const { toast } = useToast();
   const [inputValue, setInputValue] = useState("");
@@ -34,7 +50,7 @@ export default function Home() {
     error: videoError,
     isError: isVideoError
   } = useGetBilibiliVideoInfo(
-    { query: { input: submittedInput } },
+    { input: submittedInput },
     { 
       query: { 
         enabled: !!submittedInput, 
@@ -53,11 +69,11 @@ export default function Home() {
     error: subtitlesError,
     isError: isSubtitlesError
   } = useGetBilibiliSubtitles(
-    { query: { bvid: bvid as string, cid: cid as string } },
+    { bvid: bvid ?? "", cid: cid ?? "" },
     {
       query: {
         enabled: !!(bvid && cid),
-        queryKey: getGetBilibiliSubtitlesQueryKey({ bvid: bvid as string, cid: cid as string }),
+        queryKey: getGetBilibiliSubtitlesQueryKey({ bvid: bvid ?? "", cid: cid ?? "" }),
         retry: false
       }
     }
@@ -172,7 +188,7 @@ export default function Home() {
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>获取视频信息失败</AlertTitle>
             <AlertDescription>
-              {(videoError as any)?.error || "请检查链接或 BV 号是否正确，或稍后重试。"}
+              {getApiErrorMessage(videoError) || "请检查链接或 BV 号是否正确，或稍后重试。"}
             </AlertDescription>
           </Alert>
         )}
@@ -182,7 +198,7 @@ export default function Home() {
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>获取字幕失败</AlertTitle>
             <AlertDescription>
-              {(subtitlesError as any)?.error || "该视频可能没有提供字幕。"}
+              {getApiErrorMessage(subtitlesError) || "该视频可能没有提供字幕。"}
             </AlertDescription>
           </Alert>
         )}
